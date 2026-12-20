@@ -7,11 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Roster">
-<meta name="theme-color" content="#07090F">
+<meta name="theme-color" content="#07090F" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <title>Roster</title>
 <style>
 :root{--bg:#07090F;--surface:#0F131D;--surface-2:#151A27;--surface-3:#1B2130;--border:#232B3E;--border-2:#33405C;--text:#EEF1F7;--text-dim:#98A2BA;--text-faint:#5F6985;--gold:#F6B24A;--gold2:#FF8A3D;--gold-dim:#8A6529;--green:#3FD08A;--green-dim:#1B4A35;--red:#FF6B68;--red-dim:#4A2320;--blue:#5BA8FF;--blue-dim:#1E3A5C;--purple:#B98BFF;--purple-dim:#3B1F47;--cyan:#42DCCB;--mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
 html{background:var(--bg)}
 body{margin:0;color:var(--text);font-family:var(--sans);overflow-x:hidden;padding:env(safe-area-inset-top) 0 0;min-height:100vh;background:radial-gradient(900px 520px at 88% -8%,rgba(246,178,74,.14),transparent 60%),radial-gradient(760px 520px at -12% 4%,rgba(91,168,255,.11),transparent 60%),radial-gradient(600px 400px at 50% 110%,rgba(185,139,255,.08),transparent 60%),var(--bg) fixed}
 button{font-family:inherit;color:inherit}
@@ -229,6 +230,32 @@ details.g summary::-webkit-details-marker{display:none}
 .empty b{display:block;font-size:34px;margin-bottom:6px}
 @media(max-width:380px){.hd{font-size:22px}.hstat b{font-size:32px}}
 @media(min-width:600px){.mc{min-height:96px}}
+@media(prefers-color-scheme:light){
+:root{--bg:#F4F1EA;--surface:#FFFFFF;--surface-2:#F1EEE6;--surface-3:#E8E4D9;--border:#E2DDD0;--border-2:#CFC8B6;--text:#1B1F2A;--text-dim:#566075;--text-faint:#7C8499;--gold:#C9710A;--gold2:#E8590C;--gold-dim:#F3D9AE;--green:#12935B;--green-dim:#CDEFDD;--red:#D6423F;--red-dim:#F8D5D3;--blue:#2F7BD9;--blue-dim:#D6E6FA;--purple:#8A55D6;--purple-dim:#E8DAF8;--cyan:#119E91;color-scheme:light}
+body{background:radial-gradient(900px 520px at 88% -8%,rgba(232,89,12,.10),transparent 60%),radial-gradient(760px 520px at -12% 4%,rgba(47,123,217,.09),transparent 60%),var(--bg) fixed}
+.card{background:var(--surface);box-shadow:0 6px 22px rgba(60,50,20,.08)}
+.nav{background:linear-gradient(180deg,transparent,rgba(244,241,234,.95) 30%)}
+.nav-in{box-shadow:0 8px 28px rgba(60,50,20,.18)}
+.qa button{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.18)}
+.seg button.on{box-shadow:0 2px 8px rgba(60,50,20,.15)}
+.sd.ok{box-shadow:none}
+.pmode button.on,.tg.on{color:#fff}
+.btn:not(.sec):not(.red){color:#fff}.fab{color:#fff}
+}
+.mc{background:var(--surface-2)!important}.mc.now{border:2px solid var(--blue);animation:none}.legend .tw{border-color:var(--blue)}.ds.now{border-color:var(--blue);background:var(--blue-dim)}.bd.today{border:2px solid var(--blue);background:var(--surface-2);box-shadow:none}.bd.today .bd-day small{color:var(--blue)}
+.mc.e{background:transparent!important;border-color:transparent!important}
+.mc{position:relative}.mc .mn{position:absolute;top:4px;left:6px;z-index:2;font-size:11px}
+.mc.f .mn,.mc.f .mhh{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}.mc .mhh{position:absolute;bottom:3px;left:0;right:0;text-align:center;z-index:2;font-size:9px}
+.mc .bn{position:absolute;z-index:1;font-weight:900;font-style:italic;letter-spacing:-.5px;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 10px rgba(255,255,255,.25);white-space:nowrap;transform-origin:center;animation:bpop 2.8s ease-in-out infinite;animation-delay:calc(var(--i)*-.17s)}
+.mc .bn.one{font-size:12.5px;left:50%;top:50%;margin:-2px 0 0;translate:-50% -50%}
+.mc .bn.p0{font-size:11px;left:5px;top:20px}.mc .bn.p1{font-size:11px;right:4px;bottom:15px}.mc .bn.p2{display:none}
+.mc.f::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.32) 50%,transparent 62%);transform:translateX(-130%);animation:sheen 4.5s ease-in-out infinite;animation-delay:calc(var(--i)*.15s)}
+.mc.f{animation:cellin .45s both;animation-delay:calc(var(--i)*.02s);border-color:transparent}
+.mc.now.f{border:2px solid #fff;box-shadow:0 0 0 2px var(--blue)}
+@keyframes sheen{0%,55%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+@keyframes bpop{50%{transform:scale(1.09) skewX(-4deg)}}
+@keyframes cellin{from{opacity:0;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.mc .bn,.mc.f::after,.mc.f{animation:none}}
 </style>
 </head>
 <body>
@@ -565,12 +592,17 @@ function renderCalendar(){
     label=MN[cal.m]+' '+cal.y;
     const off=new Date(cal.y,cal.m,1).getDay(),dim=new Date(cal.y,cal.m+1,0).getDate();let cells='',ns=0,mh=0,nd=0;
     for(let d=1;d<=dim;d++){const ds=`${cal.y}-${pad(cal.m+1)}-${pad(d)}`,sh=shifts(ds),t=jobs.reduce((a,j)=>a+hrs(j,ds),0);if(sh.length){ns+=sh.length;nd++}mh+=t;
-      cells+=`<button class="mc ${ds===td?'now':''}" style="--h:${Math.min(1,t/14)}" data-a="monthTap" data-d="${ds}" aria-label="${ds}"><span class="mn">${d}</span><span class="md">${uniq(sh.map(x=>x.job.id)).map(id=>{const jb=jobOf(id),c=col(jb);return `<span class="mj" style="background:${c.bg};color:${c.fg}">${esc(jb.name.slice(0,4))}</span>`}).join('')}</span><span class="mhh">${t?nh(t)+'h':''}</span></button>`}
+      const js=uniq(sh.map(x=>x.job.id)).map(jobOf),mix=c=>`color-mix(in srgb,${c.fg} 42%,${c.bg})`,n=js.length;
+      let bg='',nm='';
+      if(n){const cs=js.map(col);bg=n===1?`linear-gradient(160deg,${mix(cs[0])},${cs[0].bg})`:`linear-gradient(135deg,${cs.map((c,i)=>`${mix(c)} ${i*100/n}%,${c.bg} ${(i+1)*100/n}%`).join(',').replace(/,(?=[^,]*,[^,]*$)/g,',')})`;
+        if(n>=2)bg=`linear-gradient(135deg,${cs.map((c,i)=>`${mix(c)} ${i*100/n}% ${(i+1)*100/n}%`).join(',')})`;
+        nm=js.slice(0,3).map((jb,i)=>`<span class="bn ${n===1?'one':'p'+i}" style="color:#fff">${esc(jb.name.slice(0,4).toUpperCase())}</span>`).join('')}
+      cells+=`<button class="mc ${ds===td?'now':''} ${n?'f':''}" style="--i:${d};${bg?'background:'+bg+'!important':''}" data-a="monthTap" data-d="${ds}" aria-label="${ds}"><span class="mn">${d}</span>${nm}<span class="mhh">${t?nh(t)+'h':''}</span></button>`}
     stats=`<div class="mstats"><div class="ms">Shifts<b>${ns}</b></div><div class="ms">Days working<b>${nd}</b></div><div class="ms">Hours<b>${nh(mh)}</b></div></div>`;
     if(!jobOf(paintJob))paintJob=jobs[0].id;
-    body=`<div class="pmode"><button class="${paint?'':'on'}" data-a="pmode" data-v="0">✏️ Tap day to edit</button><button class="${paint?'on':''}" data-a="pmode" data-v="1">⚡ Quick toggle shifts</button></div><div class="legend">${jobs.map(j=>{const c=col(j);return `<span class="mj ${paint?'pk':''} ${paint&&paintJob===j.id?'on':''}" ${paint?`role="button" tabindex="0" data-a="pjob" data-id="${j.id}"`:''} style="background:${c.bg};color:${c.fg}">${esc(j.name)}</span>`}).join('')}<span class="sh"><i class="sw"></i>more hours = brighter</span><span class="sh"><i class="tw"></i>today</span></div><div class="mh">${WD.map(w=>`<span>${w[0]}</span>`).join('')}</div><div class="mg" id="calMonth">${'<div class="mc e"></div>'.repeat(off)}${cells}</div><div class="hint">${paint?'Pick a job above, then tap days to add or remove its shift.':'Tap any day to edit its shifts, hours and gigs.'}</div>`;
+    body=`<div class="pmode"><button class="${paint?'':'on'}" data-a="pmode" data-v="0">✏️ Tap day to edit</button><button class="${paint?'on':''}" data-a="pmode" data-v="1">⚡ Quick toggle shifts</button></div><div class="legend">${jobs.map(j=>{const c=col(j);return `<span class="mj ${paint?'pk':''} ${paint&&paintJob===j.id?'on':''}" ${paint?`role="button" tabindex="0" data-a="pjob" data-id="${j.id}"`:''} style="background:${c.bg};color:${c.fg}">${esc(j.name)}</span>`}).join('')}<span class="sh"><i class="tw"></i>today</span></div><div class="mh">${WD.map(w=>`<span>${w[0]}</span>`).join('')}</div><div class="mg" id="calMonth">${'<div class="mc e"></div>'.repeat(off)}${cells}</div><div class="hint">${paint?'Pick a job above, then tap days to add or remove its shift.':'Tap any day to edit its shifts, hours and gigs.'}</div>`;
   }
-  $('p-calendar').innerHTML=`<div class="seg"><button class="${calView==='week'?'on':''}" data-a="cview" data-v="week">Week · big boxes</button><button class="${calView==='month'?'on':''}" data-a="cview" data-v="month">Month heat map</button></div>
+  $('p-calendar').innerHTML=`<div class="seg"><button class="${calView==='week'?'on':''}" data-a="cview" data-v="week">Week · big boxes</button><button class="${calView==='month'?'on':''}" data-a="cview" data-v="month">Month</button></div>
     <div class="card"><div class="pnav"><button class="ib" data-a="prev" aria-label="Previous">‹</button><div class="plabel">${label}</div><button class="ib" data-a="today" aria-label="Jump to today" title="Today">●</button><button class="ib" data-a="next" aria-label="Next">›</button></div>${stats}${body}</div>`;
 }
 
