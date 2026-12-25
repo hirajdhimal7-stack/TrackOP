@@ -256,6 +256,7 @@ body{background:radial-gradient(900px 520px at 88% -8%,rgba(232,89,12,.10),trans
 @keyframes bpop{50%{transform:scale(1.09) skewX(-4deg)}}
 @keyframes cellin{from{opacity:0;transform:scale(.8)}}
 @media(prefers-reduced-motion:reduce){.mc .bn,.mc.f::after,.mc.f{animation:none}}
+.mc.st::before{content:'★';position:absolute;top:3px;right:5px;z-index:3;font-size:11px;color:#FFD84D;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
@@ -321,7 +322,7 @@ function load(){
   debts=ls('roster_debts',[]);delD=ls('roster_deleted_debts',[]);gigs=ls('roster_gigs',[]);delG=ls('roster_deleted_gigs',[]);
   tab=localStorage.getItem('roster_tab')||'home';calView=localStorage.getItem('roster_calview')==='month'?'month':'week';
   const sun=fmt(sow(new Date()));
-  jobs.forEach(j=>{if(!j.weeks&&j.weekA){j.weeks=[j.weekA,j.weekB];delete j.weekA;delete j.weekB}norm(j);if(/lhsc/i.test(j.name)&&j.deductions===undefined){j.deductions=lhscTpl();touch(j)}});
+  jobs.forEach(j=>{if(!j.weeks&&j.weekA){j.weeks=[j.weekA,j.weekB];delete j.weekA;delete j.weekB}norm(j);if(/lhsc/i.test(j.name)&&j.deductions===undefined){j.deductions=lhscTpl();touch(j)}if(/^cw\b/i.test(j.name)&&j.otDay===undefined){j.otDay=7.5;j.otMult=1.5;touch(j)}});
   debts.forEach(d=>{if(d.mod==null)d.mod=0});gigs.forEach(g=>{if(g.mod==null)g.mod=0});
   if(!S.start)S.start=sun;
   save(true);
@@ -345,6 +346,21 @@ function lhscTpl(){return [
  {label:'Lottery',kind:'fixed',value:21,group:'after'},
  {label:'Parking',kind:'fixed',value:29,group:'after'},
  {label:'Dental',kind:'fixed',value:0,group:'after'}].map(x=>Object.assign({id:uid(),on:true},x))}
+const omult=j=>+j.otMult>0?+j.otMult:(+S.otMult||1.5);
+const sxm=j=>j.statOT==='stack'?omult(j)*smult(j):j.statOT==='stat'?smult(j):Math.max(omult(j),smult(j));
+const smult=j=>+j.statMult>0?+j.statMult:1.5;
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(y,mo-1,da)}
+const nthMon=(y,m,n)=>{const d=new Date(y,m,1);d.setDate(1+((8-d.getDay())%7)+(n-1)*7);return d};
+const _hol={};
+function holMap(y){if(_hol[y])return _hol[y];const m={},a=(d,n)=>{m[`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`]=n};
+  a(new Date(y,0,1),"New Year's Day");a(nthMon(y,1,3),'Family Day');const e=easter(y);e.setDate(e.getDate()-2);a(e,'Good Friday');
+  const v=new Date(y,4,24);while(v.getDay()!==1)v.setDate(v.getDate()-1);a(v,'Victoria Day');a(new Date(y,6,1),'Canada Day');a(nthMon(y,8,1),'Labour Day');a(nthMon(y,9,2),'Thanksgiving');a(new Date(y,11,25),'Christmas Day');a(new Date(y,11,26),'Boxing Day');return _hol[y]=m}
+const holName=ds=>holMap(+ds.slice(0,4))[ds]||'';
+const statRec=(ds,t)=>ov.some(o=>o.jobId==='*'&&o.date===ds&&o.type===t);
+const isStat=ds=>statRec(ds,'nostat')?false:statRec(ds,'stat')?true:!!holName(ds);
+function dayPay(j,ds){const h=hrs(j,ds);if(!(h>0))return{h:0,reg:0,ot:0,stat:0,pay:0};
+  if(j.statOn!==false&&isStat(ds)){const b=j.otDay>0?Math.min(h,j.otDay):h,x=h-b;return{h,reg:0,ot:0,stat:b,sot:x,pay:b*j.rate*smult(j)+x*j.rate*sxm(j)}}
+  const ot=j.otDay>0&&h>j.otDay?h-j.otDay:0,reg=h-ot;return{h,reg,ot,stat:0,pay:reg*j.rate+ot*j.rate*omult(j)}}
 const plen=j=>({weekly:7,biweekly:14,semi:15.22,monthly:30.44}[j.ptype]||14);
 function netFor(j,gross,frac){
   if(frac==null)frac=1;
@@ -476,10 +492,14 @@ function period(off,j){
 }
 function calc(list,s,e,upto){
   return list.map(j=>{
-    const wkm={};let days=0;
-    for(let d=new Date(s);d<=e;d=addD(d,1)){const ds=fmt(d);if(upto&&ds>upto)break;const h=hrs(j,ds);if(h>0){days++;const k=fmt(sow(d));wkm[k]=(wkm[k]||0)+h}}
-    let tot=0,ot=0;Object.values(wkm).forEach(w=>{tot+=w;if(j.ot>0&&w>j.ot)ot+=w-j.ot});
-    return{job:j,days,hours:tot,ot,pay:(tot-ot)*j.rate+ot*j.rate*S.otMult}
+    const wk={};let days=0,stat=0,sot=0,dot=0,tot=0;
+    for(let d=new Date(s);d<=e;d=addD(d,1)){const ds=fmt(d);if(upto&&ds>upto)break;const h=hrs(j,ds);if(!(h>0))continue;days++;tot+=h;
+      if(j.statOn!==false&&isStat(ds)){const b=j.otDay>0?Math.min(h,j.otDay):h;stat+=b;sot+=h-b;continue}
+      let r=h;if(j.otDay>0&&h>j.otDay){dot+=h-j.otDay;r=j.otDay}
+      const k=fmt(sow(d));wk[k]=(wk[k]||0)+r}
+    let wot=0,reg=0;Object.values(wk).forEach(w=>{if(j.ot>0&&w>j.ot){wot+=w-j.ot;reg+=j.ot}else reg+=w});
+    const ot=dot+wot;
+    return{job:j,days,hours:tot,reg,ot,stat,sot,pay:reg*j.rate+ot*j.rate*omult(j)+stat*j.rate*smult(j)+sot*j.rate*sxm(j)}
   })
 }
 function incomeRange(s,e){
@@ -514,7 +534,7 @@ function renderHome(){
   const now=new Date(),td=fmt(now),hr=now.getHours();
   if(!jobs.length){$('p-home').innerHTML=noJobs;return}
   const greet=hr<5?'Still up?':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
-  const sh=shifts(td),tot=jobs.reduce((t,j)=>t+hrs(j,td),0),pay=jobs.reduce((t,j)=>t+hrs(j,td)*j.rate,0);
+  const sh=shifts(td),tot=jobs.reduce((t,j)=>t+hrs(j,td),0),pay=jobs.reduce((t,j)=>t+dayPay(j,td).pay,0);
   let nx=null;for(let i=1;i<=60&&!nx;i++){const d=addD(now,i),s=shifts(fmt(d));if(s.length)nx={d,i,s}}
   const pills=uniq(sh.map(x=>x.job.id)).map(id=>{const j=jobOf(id),c=col(j),n=sh.filter(x=>x.job.id===id).length;return `<span class="pill" style="--cb:${c.bg};--cf:${c.fg}">${esc(j.name)}${sh.some(x=>x.job.id===id&&x.kind==='extra')?' +':''} · ${nh(hrs(j,td))}h${n>1?' ×'+n:''}</span>`}).join('');
   const nxTxt=nx?`<div class="next">Next shift: <b>${nx.i===1?'Tomorrow':nx.d.toLocaleDateString('en-US',{weekday:'long'})}</b> · ${uniq(nx.s.map(x=>esc(x.job.name))).join(' + ')}${nx.i===1?'':' · in '+nx.i+' days'}</div>`:'';
@@ -554,7 +574,7 @@ function renderBanner(){
 /* ================= CALENDAR ================= */
 function bigDay(ds,td){
   const d=P(ds),sh=shifts(ds);
-  const tot=jobs.reduce((t,j)=>t+hrs(j,ds),0),pay=jobs.reduce((t,j)=>t+hrs(j,ds)*j.rate,0);
+  const tot=jobs.reduce((t,j)=>t+hrs(j,ds),0),pay=jobs.reduce((t,j)=>t+dayPay(j,ds).pay,0);
   const gg=gigs.filter(g=>g.date===ds);
   const rows=jobs.map(j=>{
     const c=col(j),rm=ov.some(o=>o.jobId===j.id&&o.date===ds&&o.type==='remove'),sch=isSch(j,ds),work=sch&&!rm;
@@ -562,9 +582,9 @@ function bigDay(ds,td){
     const n=sh.filter(x=>x.job.id===j.id).length,lg=logged(j,ds),h=hrs(j,ds);
     const pill=sch?`<span class="stt ${work?'working':'off'}" role="button" tabindex="0" data-a="togD" data-id="${j.id}" data-d="${ds}">${work?'Working ✓':'Off — tap to work'}</span>`
       :(ex.length?'':`<span class="stt off" role="button" tabindex="0" data-a="addExQ" data-id="${j.id}" data-d="${ds}">+ Add shift</span>`);
-    const pre=uniq([j.hrs,4,6,8,12].filter(x=>x>0)).map(v=>`<span class="pre ${Math.abs(v-h)<.001?'on':''}" role="button" tabindex="0" data-a="setH" data-j="${j.id}" data-d="${ds}" data-v="${v}">${nh(v)}</span>`).join('');
+    const pre=uniq([j.hrs,j.otDay>0?j.otDay+2:0,4,6,8,12].filter(x=>x>0)).map(v=>`<span class="pre ${Math.abs(v-h)<.001?'on':''}" role="button" tabindex="0" data-a="setH" data-j="${j.id}" data-d="${ds}" data-v="${v}">${nh(v)}</span>`).join('');
     const ed=n?`<div class="bd-jr" style="margin-top:10px"><div class="ed"><button class="stp" aria-label="Minus half hour" data-a="step" data-j="${j.id}" data-d="${ds}" data-v="-0.5">−</button><input type="number" inputmode="decimal" step="0.25" min="0" class="hin ${lg?'logged':''}" aria-label="Hours for ${esc(j.name)}" data-f="hin" data-j="${j.id}" data-d="${ds}" value="${nh(h)}"><button class="stp" aria-label="Plus half hour" data-a="step" data-j="${j.id}" data-d="${ds}" data-v="0.5">+</button>${lg?`<button class="stp rst" aria-label="Reset hours to schedule" data-a="rstH" data-j="${j.id}" data-d="${ds}">↺</button>`:''}</div><span style="font-size:11px;color:var(--text-faint)">hours</span></div><div class="presets">${pre}</div>`:'';
-    const line=(n&&j.rate>0)?`<div class="bd-x"><span>${nh(h)} h × ${money(j.rate)}</span><span>${money(h*j.rate)}</span></div>`:'';
+    const dp=dayPay(j,ds),line=(n&&j.rate>0)?(dp.stat>0||dp.sot>0?`<div class="bd-x" style="color:var(--gold)"><span>🎉 ${nh(dp.stat)} h stat × ${smult(j)}</span><span>${money(dp.stat*j.rate*smult(j))}</span></div>`+(dp.sot>0?`<div class="bd-x" style="color:var(--gold)"><span>🎉 ${nh(dp.sot)} h stat + OT × ${+sxm(j).toFixed(2)}</span><span>${money(dp.sot*j.rate*sxm(j))}</span></div>`:''):`<div class="bd-x"><span>${nh(dp.reg)} h × ${money(j.rate)}</span><span>${money(dp.reg*j.rate)}</span></div>`+(dp.ot>0?`<div class="bd-x" style="color:var(--gold)"><span>${nh(dp.ot)} h OT × ${omult(j)}</span><span>${money(dp.ot*j.rate*omult(j))}</span></div>`:'')):'';
     const exl=ex.map(o=>`<div class="bd-x"><span>${hasPat(j)?'Extra shift':'Shift'}${o.note?' — '+esc(o.note):''}</span><span class="xdel" role="button" tabindex="0" aria-label="Remove extra shift" data-a="delOv" data-id="${o.id}">×</span></div>`).join('');
     return `<div class="bd-job"><div class="bd-jr"><div class="bd-jn"><span class="dot" style="background:${c.fg}"></span>${esc(j.name)}${lg?'<span class="edt">edited</span>':''}</div>${pill}</div>${ed}${line}${exl}</div>`;
   }).join('');
@@ -577,6 +597,7 @@ function bigDay(ds,td){
   return `<div class="bd${ds===td?' today':''}${ds<td?' past':''}" data-day="${ds}">
     <div class="bd-head"><div class="bd-day"><small>${WD[d.getDay()]}${ds===td?' · Today':''}</small>${MN[d.getMonth()].slice(0,3)} ${d.getDate()}</div>
     <div class="bd-tot"><b>${tot?nh(tot)+' h':'Off'}</b>${pay>0?money(pay):''}</div></div>
+    <div style="margin:8px 0 2px"><span class="stt ${isStat(ds)?'working':'off'}" role="button" tabindex="0" data-a="togStat" data-d="${ds}">🎉 ${holName(ds)?esc(holName(ds)):'Stat holiday'}${isStat(ds)?' ✓':' — tap to mark stat'}</span></div>
     ${rows}${gg.map(g=>`<div class="bd-gig">⚡ ${esc(g.source)} · ${money(+g.amount||0)}</div>`).join('')}${more}</div>`;
 }
 function renderCalendar(){
@@ -597,7 +618,7 @@ function renderCalendar(){
       if(n){const cs=js.map(col);bg=n===1?`linear-gradient(160deg,${mix(cs[0])},${cs[0].bg})`:`linear-gradient(135deg,${cs.map((c,i)=>`${mix(c)} ${i*100/n}%,${c.bg} ${(i+1)*100/n}%`).join(',').replace(/,(?=[^,]*,[^,]*$)/g,',')})`;
         if(n>=2)bg=`linear-gradient(135deg,${cs.map((c,i)=>`${mix(c)} ${i*100/n}% ${(i+1)*100/n}%`).join(',')})`;
         nm=js.slice(0,3).map((jb,i)=>`<span class="bn ${n===1?'one':'p'+i}" style="color:#fff">${esc(jb.name.slice(0,4).toUpperCase())}</span>`).join('')}
-      cells+=`<button class="mc ${ds===td?'now':''} ${n?'f':''}" style="--i:${d};${bg?'background:'+bg+'!important':''}" data-a="monthTap" data-d="${ds}" aria-label="${ds}"><span class="mn">${d}</span>${nm}<span class="mhh">${t?nh(t)+'h':''}</span></button>`}
+      cells+=`<button class="mc ${ds===td?'now':''} ${n?'f':''} ${isStat(ds)?'st':''}" style="--i:${d};${bg?'background:'+bg+'!important':''}" data-a="monthTap" data-d="${ds}" aria-label="${ds}"><span class="mn">${d}</span>${nm}<span class="mhh">${t?nh(t)+'h':''}</span></button>`}
     stats=`<div class="mstats"><div class="ms">Shifts<b>${ns}</b></div><div class="ms">Days working<b>${nd}</b></div><div class="ms">Hours<b>${nh(mh)}</b></div></div>`;
     if(!jobOf(paintJob))paintJob=jobs[0].id;
     body=`<div class="pmode"><button class="${paint?'':'on'}" data-a="pmode" data-v="0">✏️ Tap day to edit</button><button class="${paint?'on':''}" data-a="pmode" data-v="1">⚡ Quick toggle shifts</button></div><div class="legend">${jobs.map(j=>{const c=col(j);return `<span class="mj ${paint?'pk':''} ${paint&&paintJob===j.id?'on':''}" ${paint?`role="button" tabindex="0" data-a="pjob" data-id="${j.id}"`:''} style="background:${c.bg};color:${c.fg}">${esc(j.name)}</span>`}).join('')}<span class="sh"><i class="tw"></i>today</span></div><div class="mh">${WD.map(w=>`<span>${w[0]}</span>`).join('')}</div><div class="mg" id="calMonth">${'<div class="mc e"></div>'.repeat(off)}${cells}</div><div class="hint">${paint?'Pick a job above, then tap days to add or remove its shift.':'Tap any day to edit its shifts, hours and gigs.'}</div>`;
@@ -665,7 +686,7 @@ function renderPay(){
     <div class="pnav" style="margin-top:14px"><button class="ib" data-a="pprev" aria-label="Previous period">‹</button><div style="flex:1"><div class="plabel">${short(s)} – ${short(e)}, ${e.getFullYear()}</div><div class="psub">${td>=sf&&td<=ef?'Current pay period · '+pct+'% elapsed':(td>ef?'Past pay period':'Upcoming pay period')}</div></div><button class="ib" data-a="pnext" aria-label="Next period">›</button></div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="big"><div class="stat g"><div class="k">Earned so far</div><div class="v gc">${money(d.pay)}</div><div class="s">${nh(d.hours)} hrs</div></div><div class="stat"><div class="k">Full period</div><div class="v">${money(f.pay)}</div><div class="s">${nh(f.hours)} hrs</div></div></div>
-    <div class="tot"><span>${nh(f.hours)} hrs${f.ot>0?` (${nh(f.ot)} OT)`:''} × ${money(j.rate)}/hr</span><b>${money(f.pay)}</b></div>
+    <div class="tot"><span>${nh(f.reg)} hrs × ${money(j.rate)}</span><b>${money(f.reg*j.rate)}</b></div>${f.ot>0?`<div class="tot" style="color:var(--gold)"><span>${nh(f.ot)} hrs OT × ${omult(j)}</span><b>${money(f.ot*j.rate*omult(j))}</b></div>`:''}${f.stat>0?`<div class="tot" style="color:var(--gold)"><span>🎉 ${nh(f.stat)} hrs stat × ${smult(j)}</span><b>${money(f.stat*j.rate*smult(j))}</b></div>`:''}${f.sot>0?`<div class="tot" style="color:var(--gold)"><span>🎉 ${nh(f.sot)} hrs stat + OT × ${+sxm(j).toFixed(2)}</span><b>${money(f.sot*j.rate*sxm(j))}</b></div>`:''}<div class="tot" style="border-top:1px solid var(--border);color:var(--text)"><span>Gross</span><b>${money(f.pay)}</b></div>
     ${nf.total>0?`<div class="big"><div class="stat"><div class="k">Take-home so far</div><div class="v">${money(nd.net)}</div><div class="s">after deductions</div></div><div class="stat"><div class="k">Take-home full</div><div class="v gc">${money(nf.net)}</div><div class="s">−${money(nf.total)}</div></div></div>`:''}
     <button class="btn ${saved?'sec':''}" data-a="markPaid" style="margin-top:12px">${saved?'Update saved snapshot':'Save period to history'}</button>${saved?`<div class="hint">Saved ${saved.paidOn} · ${money(saved.gross)}</div>`:''}</div>
    <div class="card"><div class="ct">Hours this period</div>${rows||'<div class="hint" style="margin-top:0">No shifts in this period.</div>'}
@@ -676,7 +697,7 @@ function renderPay(){
     <div class="field-row"><div style="flex:1"><span class="lbl">Pay frequency</span><select data-f="job" data-k="ptype" data-id="${j.id}">${o('weekly','Weekly')}${o('biweekly','Every 2 weeks')}${o('semi','Twice a month')}${o('monthly','Monthly')}</select></div></div>
     ${wkp?`<div class="field-row"><div style="flex:1"><span class="lbl">A pay period started on</span><input type="date" class="text-input" data-f="job" data-k="pstart" data-id="${j.id}" value="${j.pstart}"></div></div>`:''}
     <div class="duo">${(j.deductions||[]).length?`<div><span class="lbl">Deductions</span><button class="btn sec" style="margin:0;padding:11px 0" data-a="goJobs">Edit in Jobs</button></div>`:`<div><span class="lbl">Tax withheld %</span><input type="number" inputmode="decimal" min="0" max="100" class="text-input" data-f="set" data-k="tax" value="${S.tax||0}"></div>`}<div><span class="lbl">OT multiplier</span><input type="number" inputmode="decimal" step="0.05" min="1" class="text-input" data-f="set" data-k="otMult" value="${S.otMult}"></div></div></div>
-   <div class="card"><div class="ct">Pay history</div>${hist.length?`<div class="tot"><span>Year to date (gross)</span><b>${money(hist.filter(p=>p.end.startsWith(yr)).reduce((t,p)=>t+p.gross,0))}</b></div>`+hist.map(p=>{const jj=jobOf(p.jobId),cc=jj?col(jj):PAL[0];return `<div class="row"><div class="row-l"><span class="dot" style="background:${cc.fg}"></span><span>${esc(p.name)}<span style="display:block;font-size:11px;color:var(--text-faint)">${short(P(p.start))} – ${short(P(p.end))} · ${nh(p.hours)} hrs @ ${money(p.rate)}</span></span></div><div style="text-align:right;font-family:var(--mono);font-size:13px"><b>${money(p.gross)}</b><span class="xdel" role="button" tabindex="0" aria-label="Remove" data-a="delPaid" data-id="${p.id}">×</span></div></div>`}).join(''):'<div class="hint" style="margin-top:0">Nothing saved yet.</div>'}</div>`;
+   <div class="card"><div class="ct">Pay history</div>${hist.length?`<div class="tot"><span>Year to date (gross)</span><b>${money(hist.filter(p=>p.end.startsWith(yr)).reduce((t,p)=>t+p.gross,0))}</b></div>`+hist.map(p=>{const jj=jobOf(p.jobId),cc=jj?col(jj):PAL[0];return `<div class="row"><div class="row-l"><span class="dot" style="background:${cc.fg}"></span><span>${esc(p.name)}<span style="display:block;font-size:11px;color:var(--text-faint)">${short(P(p.start))} – ${short(P(p.end))} · ${nh(p.hours)} hrs @ ${money(p.rate)}${p.ot>0?' · '+nh(p.ot)+' OT':''}${p.stat>0?' · '+nh(p.stat)+' stat':''}</span></span></div><div style="text-align:right;font-family:var(--mono);font-size:13px"><b>${money(p.gross)}</b><span class="xdel" role="button" tabindex="0" aria-label="Remove" data-a="delPaid" data-id="${p.id}">×</span></div></div>`}).join(''):'<div class="hint" style="margin-top:0">Nothing saved yet.</div>'}</div>`;
 }
 function renderDebt(){
   const tb=debts.reduce((t,d)=>t+(+d.balance||0),0),tl=debts.reduce((t,d)=>t+(+d.limit||0),0),ta=Math.max(0,tl-tb);
@@ -693,6 +714,13 @@ function renderDebt(){
 
 /* ================= JOBS ================= */
 const colorRow=j=>`<div class="week-label"><span>Colour</span></div><div style="display:flex;gap:10px;margin-top:8px">${PAL.map((c,i)=>`<span role="button" tabindex="0" aria-label="Colour ${i+1}" data-a="jcolor" data-id="${j.id}" data-c="${i}" style="width:28px;height:28px;border-radius:50%;background:${c.fg};outline:3px solid ${(j.colorIdx||0)%PAL.length===i?'var(--text)':'transparent'};outline-offset:2px;cursor:pointer"></span>`).join('')}</div>`;
+const otHtml=j=>{const f=(k,v,st)=>`data-f="job" data-k="${k}" data-id="${j.id}" value="${v}"`,chip=(a,v,cur)=>`<span class="pre ${Math.abs(v-cur)<.001?'on':''}" role="button" tabindex="0" data-a="${a}" data-id="${j.id}" data-v="${v}">${v}×</span>`;
+  return `<div class="week-label"><span>Overtime &amp; stat pay</span></div>
+  <div class="duo" style="margin-top:8px"><div><span class="lbl">Regular hrs per day</span><input type="number" inputmode="decimal" step="0.25" min="0" class="text-input" placeholder="0 = off" ${f('otDay',j.otDay>0?j.otDay:'')}></div><div><span class="lbl">OT pays × rate</span><input type="number" inputmode="decimal" step="0.05" min="1" class="text-input" ${f('otMult',omult(j))}></div></div>
+  <div style="display:flex;gap:6px;margin-top:8px;align-items:center"><span class="lbl" style="margin:0">OT quick:</span>${[1.5,2].map(v=>chip('otm',v,omult(j))).join('')}</div>
+  <div class="duo" style="margin-top:10px"><div><span class="lbl">Stat holiday pays × rate</span><input type="number" inputmode="decimal" step="0.05" min="1" class="text-input" ${f('statMult',smult(j))}></div><div><span class="lbl">Gets stat premium?</span><select data-f="job" data-k="statOn" data-id="${j.id}"><option value="1" ${j.statOn!==false?'selected':''}>Yes</option><option value="0" ${j.statOn===false?'selected':''}>No</option></select></div></div>
+  <div style="margin-top:10px"><span class="lbl">OT hours on a stat day</span><select data-f="job" data-k="statOT" data-id="${j.id}"><option value="max" ${(!j.statOT||j.statOT==='max')?'selected':''}>Higher of stat or OT rate</option><option value="stack" ${j.statOT==='stack'?'selected':''}>Stacked (OT × stat, e.g. 2.25×)</option><option value="stat" ${j.statOT==='stat'?'selected':''}>Stat rate only</option></select></div>
+  <div class="hint">Hours past the daily limit are paid at the OT rate (example: CW 7.5 regular, then 1.5×). “OT after hrs/wk” above also adds weekly OT. Ontario public holidays are built in; mark any other day as stat from its day card.</div>`};
 const dedHtml=j=>{const ds=j.deductions||[],at=(x,k)=>`data-f="ded" data-k="${k}" data-id="${j.id}" data-x="${x.id}"`;
   return `<div class="week-label"><span>Deductions per paycheque</span><span data-a="dedTpl" data-id="${j.id}" role="button" tabindex="0">load LHSC template</span></div>`+ds.map(x=>`<div class="drow"><span class="tg ${x.on!==false?'on':''}" role="button" tabindex="0" aria-label="Turn on or off" data-a="dedOn" data-id="${j.id}" data-x="${x.id}">${x.on!==false?'✓':''}</span><input type="text" class="text-input" aria-label="Name" ${at(x,'label')} value="${esc(x.label)}"><span class="xdel" role="button" tabindex="0" aria-label="Remove" data-a="dedDel" data-id="${j.id}" data-x="${x.id}">×</span>
    <div class="r2"><input type="number" inputmode="decimal" step="0.01" min="0" class="text-input" aria-label="Amount" ${at(x,'value')} value="${x.value}"><select aria-label="Type" ${at(x,'kind')}><option value="pct" ${x.kind==='pct'?'selected':''}>%</option><option value="fixed" ${x.kind==='fixed'?'selected':''}>$</option></select><select aria-label="Group" ${at(x,'group')}><option value="tax" ${x.group==='tax'?'selected':''}>Tax</option><option value="before" ${x.group==='before'?'selected':''}>Before-tax</option><option value="after" ${x.group==='after'?'selected':''}>After-tax</option></select></div></div>`).join('')
@@ -701,7 +729,7 @@ function renderJobs(){
   $('p-jobs').innerHTML=`<div class="card"><div class="ct">Jobs &amp; deductions</div><div class="hint" style="margin-top:-4px">Set each job’s rate, shift length and deductions. Edit shifts from the Calendar tab — tap any day.</div>
   ${jobs.map(j=>{const c=col(j);return `<div class="job-card" style="--jc:${c.fg};--jc-dim:${c.bg}"><div class="job-card-head"><span class="dot" style="background:${c.fg};margin-right:8px"></span><input type="text" class="job-name-input" aria-label="Job name" value="${esc(j.name)}" data-f="job" data-k="name" data-id="${j.id}"><span class="job-del" role="button" tabindex="0" aria-label="Delete job" data-a="delJob" data-id="${j.id}">×</span></div>
    <div class="trio"><div><span class="lbl">Hourly rate $</span><input type="number" inputmode="decimal" step="0.01" min="0" class="text-input" data-f="job" data-k="rate" data-id="${j.id}" value="${j.rate}"></div><div><span class="lbl">Shift hours</span><input type="number" inputmode="decimal" step="0.25" min="0" class="text-input" data-f="job" data-k="hrs" data-id="${j.id}" value="${j.hrs}"></div><div><span class="lbl">OT after hrs/wk</span><input type="number" inputmode="decimal" min="0" class="text-input" data-f="job" data-k="ot" data-id="${j.id}" value="${j.ot}"></div></div>
-   ${colorRow(j)}${dedHtml(j)}</div>`}).join('')}
+   ${colorRow(j)}${otHtml(j)}${dedHtml(j)}</div>`}).join('')}
   <button class="btn" style="margin-top:16px" data-a="addJob">+ Add a job</button></div>`;
 }
 
@@ -763,6 +791,10 @@ document.addEventListener('click',e=>{
     case'pjob':paintJob=id;renderAll();break;
     case'dayNav':dayOpen=fmt(addD(P(dayOpen),+t.dataset.v));drawDay();break;
     case'goJobs':go('jobs');break;
+    case'togStat':mut(()=>{const cur=isStat(ds),auto=!!holName(ds);ov.filter(o=>o.jobId==='*'&&o.date===ds&&(o.type==='stat'||o.type==='nostat')).forEach(o=>delO.push(o.id));ov=ov.filter(o=>!(o.jobId==='*'&&o.date===ds&&(o.type==='stat'||o.type==='nostat')));
+      if(cur&&auto)ov.push(touch({id:uid(),jobId:'*',date:ds,type:'nostat',note:''}));else if(!cur&&!auto)ov.push(touch({id:uid(),jobId:'*',date:ds,type:'stat',note:''}))});break;
+    case'otm':mut(()=>{j.otMult=+t.dataset.v;touch(j)});break;
+    case'stm':mut(()=>{j.statMult=+t.dataset.v;touch(j)});break;
     case'jcolor':mut(()=>{j.colorIdx=+t.dataset.c;touch(j)});break;
     case'dedOn':mut(()=>{const x=(j.deductions||[]).find(y=>y.id===t.dataset.x);if(x){x.on=x.on===false;touch(j)}});break;
     case'dedDel':mut(()=>{j.deductions=(j.deductions||[]).filter(y=>y.id!==t.dataset.x);touch(j)});break;
@@ -795,7 +827,7 @@ document.addEventListener('click',e=>{
     case'finApply':finFrom=$('finFrom').value;finTo=$('finTo').value;renderAll();break;
     case'pprev':pOff--;renderAll();break;
     case'pnext':pOff++;renderAll();break;
-    case'markPaid':mut(()=>{const jb=jobOf(pJob),{s,e}=period(pOff,jb),[f]=calc([jb],s,e),k=jb.id+'|'+fmt(s);PH[k]=touch({id:k,jobId:jb.id,name:jb.name,start:fmt(s),end:fmt(e),hours:f.hours,ot:f.ot,rate:jb.rate,mult:S.otMult,gross:f.pay,net:netFor(jb,f.pay,1).net,paidOn:fmt(new Date())})});toast('Saved to history ✓');break;
+    case'markPaid':mut(()=>{const jb=jobOf(pJob),{s,e}=period(pOff,jb),[f]=calc([jb],s,e),k=jb.id+'|'+fmt(s);PH[k]=touch({id:k,jobId:jb.id,name:jb.name,start:fmt(s),end:fmt(e),hours:f.hours,ot:f.ot+f.sot,stat:f.stat,rate:jb.rate,mult:omult(jb),gross:f.pay,net:netFor(jb,f.pay,1).net,paidOn:fmt(new Date())})});toast('Saved to history ✓');break;
     case'delPaid':if(confirm('Remove this saved period?'))mut(()=>{PH[id]=touch({id,del:true})});break;
     case'dismiss':{const u=new Date();u.setHours(u.getHours()+12);lset('roster_banner_dismiss',u.toISOString());$('bnr').innerHTML='';break}
     case'gigSheet':closeSheet();sheetGig(null,ds||fmt(new Date()));break;
@@ -831,7 +863,7 @@ document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;if(!f)return;
   if(f==='hin')mut(()=>setHours(t.dataset.j,t.dataset.d,t.value));
   else if(f==='job'){const jb=jobOf(t.dataset.id),k=t.dataset.k;if(!jb)return;
-    mut(()=>{jb[k]=k==='name'?(t.value.trim()||'Job'):['anchor','pstart','ptype'].includes(k)?(t.value||jb[k]):(Math.max(0,parseFloat(t.value))||0);if(k==='ptype'||k==='pstart')pOff=0;touch(jb)})}
+    mut(()=>{jb[k]=k==='name'?(t.value.trim()||'Job'):k==='statOn'?t.value==='1':k==='statOT'?t.value:['anchor','pstart','ptype'].includes(k)?(t.value||jb[k]):(Math.max(0,parseFloat(t.value))||0);if(k==='ptype'||k==='pstart')pOff=0;touch(jb)})}
   else if(f==='ded'){const jb=jobOf(t.dataset.id);if(!jb)return;const x=(jb.deductions||[]).find(y=>y.id===t.dataset.x),k=t.dataset.k;if(!x)return;
     mut(()=>{x[k]=k==='value'?Math.max(0,parseFloat(t.value)||0):k==='label'?(t.value.trim()||'Deduction'):t.value;if(k==='kind'||k==='group'||k==='label')x.taxable=(x.kind==='pct'&&x.group==='tax'&&/income|tax/i.test(x.label)&&!/cpp|\bei\b/i.test(x.label));touch(jb)})}
   else if(f==='pjob'){pJob=t.value;lset('roster_pjob',pJob);pOff=0;renderAll()}
